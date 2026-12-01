@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { getPublicSalonData } from "@/lib/salon-queries";
+import { fetchPublicSalonData } from "@/lib/salon-service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const db = getDb();
-    const data = getPublicSalonData(db);
+    const data = await fetchPublicSalonData();
     return NextResponse.json(data);
   } catch (error) {
     console.error("GET /api/salon error:", error);

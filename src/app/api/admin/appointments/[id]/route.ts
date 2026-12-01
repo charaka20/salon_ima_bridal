@@ -3,10 +3,9 @@ import { requireAdmin } from "@/lib/admin-guard";
 import {
   type AdminAppointmentAction,
   BookingValidationError,
-  updateAppointmentByAdmin,
 } from "@/lib/booking-engine";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
+import { adminUpdateAppointment } from "@/lib/salon-service";
 import { buildCustomerStatusWhatsAppUrl } from "@/lib/whatsapp";
 
 const VALID_ACTIONS = new Set<AdminAppointmentAction>([
@@ -27,8 +26,7 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
-    const appointmentId = Number(id);
-    if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+    if (!id || !id.trim()) {
       return NextResponse.json(
         { error: "Invalid appointment ID." },
         { status: 400 }
@@ -44,8 +42,7 @@ export async function PATCH(
       );
     }
 
-    const db = getDb();
-    const updated = updateAppointmentByAdmin(db, appointmentId, action, {
+    const updated = await adminUpdateAppointment(id.trim(), action, {
       appointment_date: body.appointment_date
         ? sanitizeText(body.appointment_date, 20)
         : undefined,
@@ -88,7 +85,10 @@ export async function PATCH(
     }
     console.error("PATCH /api/admin/appointments/[id] error:", error);
     return NextResponse.json(
-      { error: "Unable to update appointment." },
+      {
+        error:
+          error instanceof Error ? error.message : "Unable to update appointment.",
+      },
       { status: 500 }
     );
   }

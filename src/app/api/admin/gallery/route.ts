@@ -1,11 +1,8 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
-import type { GalleryImageRecord } from "@/lib/types";
+import { adminAddGalleryImage } from "@/lib/salon-service";
 
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -20,6 +17,7 @@ export async function POST(request: Request) {
     let category = "Bridal";
     let altText = "";
     let imageUrl = "";
+    let uploadFile: File | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -43,16 +41,7 @@ export async function POST(request: Request) {
             { status: 400 }
           );
         }
-
-        const uploadsDir = path.join(process.cwd(), "data", "uploads");
-        if (!fs.existsSync(uploadsDir)) {
-          fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-
-        const safeFileName = `gallery-${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
-        const buffer = Buffer.from(await file.arrayBuffer());
-        fs.writeFileSync(path.join(uploadsDir, safeFileName), buffer);
-        imageUrl = `/api/uploads/${safeFileName}`;
+        uploadFile = file;
       } else if (urlField) {
         imageUrl = urlField;
       }
@@ -70,39 +59,37 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!imageUrl || (!imageUrl.startsWith("/") && !imageUrl.startsWith("https://") && !imageUrl.startsWith("http://"))) {
+    if (
+      !uploadFile &&
+      (!imageUrl ||
+        (!imageUrl.startsWith("/") &&
+          !imageUrl.startsWith("https://") &&
+          !imageUrl.startsWith("http://")))
+    ) {
       return NextResponse.json(
         { error: "Please upload an image file or provide a valid image URL." },
         { status: 400 }
       );
     }
 
-    const db = getDb();
-    const maxSort = db
-      .prepare("SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM gallery_images")
-      .get() as { max_sort: number };
-
-    const res = db
-      .prepare(
-        "INSERT INTO gallery_images (title, category, image_url, alt_text, sort_order) VALUES (?, ?, ?, ?, ?)"
-      )
-      .run(
-        title,
-        category,
-        imageUrl,
-        altText || `${title} — Salon Ima & Bridal`,
-        maxSort.max_sort + 1
-      );
-
-    const record = db
-      .prepare("SELECT * FROM gallery_images WHERE id = ?")
-      .get(Number(res.lastInsertRowid)) as unknown as GalleryImageRecord;
+    const record = await adminAddGalleryImage({
+      title,
+      category,
+      alt_text: altText || `${title} — Salon Ima & Bridal`,
+      image_url: imageUrl,
+      file: uploadFile,
+    });
 
     return NextResponse.json({ image: record }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/gallery error:", error);
     return NextResponse.json(
-      { error: "Unable to add portfolio photo." },
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to add portfolio photo.",
+      },
       { status: 500 }
     );
   }

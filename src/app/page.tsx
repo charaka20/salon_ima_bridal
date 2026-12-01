@@ -1,13 +1,11 @@
 import { SalonLandingClient } from "@/components/salon/SalonLandingClient";
-import { getDb } from "@/lib/db";
-import { getPublicSalonData } from "@/lib/salon-queries";
+import { fetchPublicSalonData } from "@/lib/salon-service";
 import { getColomboNow } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const db = getDb();
-  const data = getPublicSalonData(db);
+export default async function HomePage() {
+  const data = await fetchPublicSalonData();
   const colomboToday = getColomboNow().dateStr;
 
   const jsonLd = {

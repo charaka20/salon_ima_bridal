@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
-import type { ServiceItem } from "@/lib/types";
+import { adminCreateService } from "@/lib/salon-service";
 
 export async function POST(request: Request) {
   const { errorResponse } = await requireAdmin();
@@ -14,8 +13,9 @@ export async function POST(request: Request) {
     const name = sanitizeText(body.name, 120);
     const description = sanitizeText(body.description, 400);
     const durationMinutes = Number(body.duration_minutes);
-    const isConsultation = body.is_consultation ? 1 : 0;
-    const isAvailable = body.is_available === false || body.is_available === 0 ? 0 : 1;
+    const isConsultation = Boolean(body.is_consultation);
+    const isAvailable =
+      body.is_available === false || body.is_available === 0 ? false : true;
     const priceLkr =
       isConsultation || body.price_lkr === null || body.price_lkr === ""
         ? null
@@ -39,51 +39,37 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!isConsultation && (priceLkr === null || !Number.isFinite(priceLkr) || priceLkr < 0)) {
+    if (
+      !isConsultation &&
+      (priceLkr === null || !Number.isFinite(priceLkr) || priceLkr < 0)
+    ) {
       return NextResponse.json(
-        { error: "Please provide a valid LKR price for non-consultation services." },
+        {
+          error:
+            "Please provide a valid LKR price for non-consultation services.",
+        },
         { status: 400 }
       );
     }
 
-    const db = getDb();
-    const maxSort = db
-      .prepare(
-        "SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM services WHERE category_id = ?"
-      )
-      .get(categoryId) as { max_sort: number };
-
-    const res = db
-      .prepare(
-        `INSERT INTO services
-          (category_id, name, description, duration_minutes, price_lkr, is_consultation, is_available, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        categoryId,
-        name,
-        description,
-        durationMinutes,
-        priceLkr,
-        isConsultation,
-        isAvailable,
-        maxSort.max_sort + 1
-      );
-
-    const created = db
-      .prepare(
-        `SELECT s.*, c.slug AS category_slug, c.name AS category_name
-         FROM services s
-         JOIN service_categories c ON c.id = s.category_id
-         WHERE s.id = ?`
-      )
-      .get(Number(res.lastInsertRowid)) as unknown as ServiceItem;
+    const created = await adminCreateService({
+      category_id: categoryId,
+      name,
+      description,
+      duration_minutes: durationMinutes,
+      price_lkr: priceLkr,
+      is_consultation: isConsultation,
+      is_available: isAvailable,
+    });
 
     return NextResponse.json({ service: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/services error:", error);
     return NextResponse.json(
-      { error: "Unable to create service." },
+      {
+        error:
+          error instanceof Error ? error.message : "Unable to create service.",
+      },
       { status: 500 }
     );
   }

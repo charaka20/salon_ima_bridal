@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
+import { adminDeleteBlockedSlot } from "@/lib/salon-service";
 
 export async function DELETE(
   _request: Request,
@@ -15,9 +15,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid ID." }, { status: 400 });
   }
 
-  const db = getDb();
-  const res = db.prepare("DELETE FROM blocked_slots WHERE id = ?").run(recordId);
-  if (res.changes === 0) {
+  const ok = await adminDeleteBlockedSlot(recordId);
+  if (!ok) {
     return NextResponse.json({ error: "Blocked slot not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
+import { adminAddOffer } from "@/lib/salon-service";
 
 export async function POST(request: Request) {
   const { errorResponse } = await requireAdmin();
@@ -29,7 +29,8 @@ export async function POST(request: Request) {
       : [];
     const imageUrl = sanitizeText(body.image_url, 400) || null;
     const validUntil = sanitizeText(body.valid_until, 20) || null;
-    const isActive = body.is_active === false || body.is_active === 0 ? 0 : 1;
+    const isActive =
+      body.is_active === false || body.is_active === 0 ? false : true;
 
     if (title.length < 2) {
       return NextResponse.json(
@@ -38,47 +39,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const maxSort = db
-      .prepare("SELECT COALESCE(MAX(sort_order), 0) AS max_sort FROM special_offers")
-      .get() as { max_sort: number };
+    const offer = await adminAddOffer({
+      title,
+      subtitle,
+      original_price_lkr: originalPrice,
+      offer_price_lkr: offerPrice,
+      badge_text: badgeText,
+      benefits,
+      image_url: imageUrl,
+      valid_until: validUntil,
+      is_active: isActive,
+    });
 
-    const res = db
-      .prepare(
-        `INSERT INTO special_offers
-          (title, subtitle, original_price_lkr, offer_price_lkr, badge_text, benefits_json, image_url, valid_until, is_active, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        title,
-        subtitle,
-        originalPrice,
-        offerPrice,
-        badgeText,
-        JSON.stringify(benefits),
-        imageUrl,
-        validUntil,
-        isActive,
-        maxSort.max_sort + 1
-      );
-
-    const row = db
-      .prepare("SELECT * FROM special_offers WHERE id = ?")
-      .get(Number(res.lastInsertRowid)) as Record<string, unknown>;
-
-    return NextResponse.json(
-      {
-        offer: {
-          ...row,
-          benefits,
-        },
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ offer }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/offers error:", error);
     return NextResponse.json(
-      { error: "Unable to create offer." },
+      {
+        error:
+          error instanceof Error ? error.message : "Unable to create offer.",
+      },
       { status: 500 }
     );
   }

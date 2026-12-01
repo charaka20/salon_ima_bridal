@@ -23,8 +23,13 @@ export function createDatabaseConnection(dbFilePath: string): DatabaseSync {
 
 export function getDb(): DatabaseSync {
   if (!globalForDb.__salonImaDb) {
+    const isReadOnlyDeployment =
+      process.env.VERCEL === "1" || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
     const defaultPath =
-      process.env.SALON_DB_PATH || path.join(process.cwd(), "data", "salon.db");
+      process.env.SALON_DB_PATH ||
+      (isReadOnlyDeployment
+        ? path.join("/tmp", "salon.db")
+        : path.join(process.cwd(), "data", "salon.db"));
     globalForDb.__salonImaDb = createDatabaseConnection(defaultPath);
   }
   return globalForDb.__salonImaDb;

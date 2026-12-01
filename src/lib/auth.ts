@@ -26,7 +26,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export interface AdminSessionPayload {
-  adminId: number;
+  adminId: string | number;
   email: string;
   name: string;
   role: string;

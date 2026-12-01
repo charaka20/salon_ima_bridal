@@ -28,7 +28,7 @@ export interface PublicSalonData {
 }
 
 export interface CustomerSummary {
-  id: number;
+  id: string | number;
   full_name: string;
   mobile: string;
   whatsapp: string;

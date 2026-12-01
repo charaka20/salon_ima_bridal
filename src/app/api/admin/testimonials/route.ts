@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
-import type { TestimonialRecord } from "@/lib/types";
+import { adminAddTestimonial } from "@/lib/salon-service";
 
 export async function POST(request: Request) {
   const { errorResponse } = await requireAdmin();
@@ -14,7 +13,8 @@ export async function POST(request: Request) {
     const serviceTag = sanitizeText(body.service_tag, 100);
     const rating = Math.min(5, Math.max(1, Math.round(Number(body.rating || 5))));
     const quote = sanitizeText(body.quote, 600);
-    const isFeatured = body.is_featured === false || body.is_featured === 0 ? 0 : 1;
+    const isFeatured =
+      body.is_featured === false || body.is_featured === 0 ? false : true;
 
     if (customerName.length < 2 || quote.length < 5) {
       return NextResponse.json(
@@ -23,22 +23,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const res = db
-      .prepare(
-        "INSERT INTO testimonials (customer_name, service_tag, rating, quote, is_featured) VALUES (?, ?, ?, ?, ?)"
-      )
-      .run(customerName, serviceTag || "Salon Guest", rating, quote, isFeatured);
-
-    const record = db
-      .prepare("SELECT * FROM testimonials WHERE id = ?")
-      .get(Number(res.lastInsertRowid)) as unknown as TestimonialRecord;
+    const record = await adminAddTestimonial({
+      customer_name: customerName,
+      service_tag: serviceTag || "Salon Guest",
+      rating,
+      quote,
+      is_featured: isFeatured,
+    });
 
     return NextResponse.json({ testimonial: record }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/testimonials error:", error);
     return NextResponse.json(
-      { error: "Unable to add testimonial." },
+      {
+        error:
+          error instanceof Error ? error.message : "Unable to add testimonial.",
+      },
       { status: 500 }
     );
   }

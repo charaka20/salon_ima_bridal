@@ -38,18 +38,18 @@ export interface ServiceItem {
 
 export interface AppointmentServiceSnapshot {
   id: number;
-  appointment_id: number;
+  appointment_id: string | number;
   service_id: number | null;
   service_name_snapshot: string;
   price_lkr_snapshot: number | null;
   duration_minutes_snapshot: number;
-  is_consultation_snapshot: number;
+  is_consultation_snapshot: number | boolean;
 }
 
 export interface AppointmentRecord {
-  id: number;
+  id: string | number;
   booking_ref: string;
-  customer_id: number | null;
+  customer_id: string | number | null;
   customer_name: string;
   customer_mobile: string;
   customer_whatsapp: string;
@@ -71,7 +71,7 @@ export interface AppointmentRecord {
 }
 
 export interface BridalConsultationRecord {
-  id: number;
+  id: string | number;
   consultation_ref: string;
   bridal_service_type: string;
   wedding_date: string;

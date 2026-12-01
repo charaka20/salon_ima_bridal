@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import {
-  BookingValidationError,
-  createBridalConsultation,
-} from "@/lib/booking-engine";
-import { getDb, getSettingsMap } from "@/lib/db";
+import { BookingValidationError } from "@/lib/booking-engine";
 import { checkRateLimit, getClientIp, sanitizeText } from "@/lib/rate-limit";
-import type { BridalConsultationRecord } from "@/lib/types";
+import {
+  fetchSalonSettings,
+  submitBridalConsultation,
+} from "@/lib/salon-service";
 import { buildBridalConsultationWhatsAppUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +23,7 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as Record<string, unknown>;
-    const db = getDb();
-
-    const created = createBridalConsultation(db, {
+    const created = await submitBridalConsultation({
       bridal_service_type: sanitizeText(body.bridal_service_type, 160),
       wedding_date: sanitizeText(body.wedding_date, 20),
       event_location: sanitizeText(body.event_location, 200),
@@ -39,9 +36,9 @@ export async function POST(request: Request) {
       customer_whatsapp: sanitizeText(body.customer_whatsapp, 30),
       customer_email: sanitizeText(body.customer_email, 160),
       notes: sanitizeText(body.notes, 800),
-    }) as unknown as BridalConsultationRecord;
+    });
 
-    const settings = getSettingsMap(db);
+    const settings = await fetchSalonSettings();
     const salonWhatsappUrl = buildBridalConsultationWhatsAppUrl(
       settings.whatsapp_number || "94771234567",
       {

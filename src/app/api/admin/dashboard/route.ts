@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
-import { getAdminDashboardData } from "@/lib/salon-queries";
+import { fetchAdminDashboard } from "@/lib/salon-service";
 
 export const dynamic = "force-dynamic";
 
@@ -10,13 +9,17 @@ export async function GET() {
   if (errorResponse) return errorResponse;
 
   try {
-    const db = getDb();
-    const data = getAdminDashboardData(db);
+    const data = await fetchAdminDashboard();
     return NextResponse.json(data);
   } catch (error) {
     console.error("GET /api/admin/dashboard error:", error);
     return NextResponse.json(
-      { error: "Unable to load dashboard data." },
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to load dashboard data.",
+      },
       { status: 500 }
     );
   }

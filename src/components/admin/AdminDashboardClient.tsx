@@ -87,7 +87,7 @@ export function AdminDashboardClient({
   // Appointments filters & note/reschedule modals
   const [apptStatusFilter, setApptStatusFilter] = useState<string>("all");
   const [apptSearch, setApptSearch] = useState("");
-  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [rescheduleTarget, setRescheduleTarget] =
     useState<AppointmentRecord | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
@@ -99,7 +99,7 @@ export function AdminDashboardClient({
 
   // Bridal notes
   const [bridalNoteDrafts, setBridalNoteDrafts] = useState<
-    Record<number, string>
+    Record<string, string>
   >({});
 
   // Services form
@@ -192,7 +192,7 @@ export function AdminDashboardClient({
   }
 
   async function handleAppointmentAction(
-    appointmentId: number,
+    appointmentId: string | number,
     action: "confirm" | "decline" | "cancel" | "complete" | "update_note",
     extra?: { internal_note?: string }
   ) {
@@ -224,7 +224,7 @@ export function AdminDashboardClient({
   async function loadRescheduleSlots(
     dateStr: string,
     duration: number,
-    excludeId: number
+    excludeId: string | number
   ) {
     setLoadingRescheduleSlots(true);
     try {
@@ -267,7 +267,7 @@ export function AdminDashboardClient({
   }
 
   async function handleConsultationUpdate(
-    id: number,
+    id: string | number,
     status: BridalConsultationStatus,
     internalNote?: string
   ) {
@@ -1081,7 +1081,7 @@ export function AdminDashboardClient({
                       ),
                     };
                     const currentNote =
-                      noteDrafts[appt.id] ?? appt.internal_note ?? "";
+                      noteDrafts[String(appt.id)] ?? appt.internal_note ?? "";
 
                     return (
                       <div
@@ -1171,7 +1171,7 @@ export function AdminDashboardClient({
                                 onChange={(e) =>
                                   setNoteDrafts((prev) => ({
                                     ...prev,
-                                    [appt.id]: e.target.value,
+                                    [String(appt.id)]: e.target.value,
                                   }))
                                 }
                                 placeholder="Add private note for this booking..."
@@ -1305,7 +1305,7 @@ export function AdminDashboardClient({
               ) : (
                 data.consultations.map((c) => {
                   const noteVal =
-                    bridalNoteDrafts[c.id] ?? c.internal_note ?? "";
+                    bridalNoteDrafts[String(c.id)] ?? c.internal_note ?? "";
                   const waReply = buildBridalConsultationWhatsAppUrl(
                     c.customer_whatsapp,
                     {
@@ -1403,7 +1403,7 @@ export function AdminDashboardClient({
                             onChange={(e) =>
                               setBridalNoteDrafts((prev) => ({
                                 ...prev,
-                                [c.id]: e.target.value,
+                                [String(c.id)]: e.target.value,
                               }))
                             }
                             className="max-w-xs flex-1 rounded-xl border border-[#ead9d6] bg-[#fbf8f4] px-3 py-1.5 text-xs focus:border-[#c47b7e] focus:outline-none"

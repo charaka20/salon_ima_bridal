@@ -3,10 +3,9 @@ import {
   ADMIN_COOKIE_NAME,
   createSessionToken,
   SESSION_COOKIE_OPTIONS,
-  verifyPassword,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp, sanitizeText } from "@/lib/rate-limit";
+import { authenticateAdmin } from "@/lib/salon-service";
 
 export async function POST(request: Request) {
   try {
@@ -35,20 +34,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const admin = db
-      .prepare("SELECT id, email, name, password_hash, role FROM admins WHERE email = ?")
-      .get(email) as
-      | {
-          id: number;
-          email: string;
-          name: string;
-          password_hash: string;
-          role: string;
-        }
-      | undefined;
-
-    if (!admin || !verifyPassword(password, admin.password_hash)) {
+    const admin = await authenticateAdmin(email, password);
+    if (!admin) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -62,14 +49,7 @@ export async function POST(request: Request) {
       role: admin.role,
     });
 
-    const response = NextResponse.json({
-      admin: {
-        id: admin.id,
-        email: admin.email,
-        name: admin.name,
-        role: admin.role,
-      },
-    });
+    const response = NextResponse.json({ admin });
     response.cookies.set(ADMIN_COOKIE_NAME, token, SESSION_COOKIE_OPTIONS);
     return response;
   } catch (error) {

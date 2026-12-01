@@ -181,7 +181,7 @@ test("7, 8 & 9. Confirm, decline releases slot, and 30-min pending hold expirati
   );
 
   // Admin declines -> slot 09:30 is immediately released
-  const declined = updateAppointmentByAdmin(db, pending1.id, "decline");
+  const declined = updateAppointmentByAdmin(db, Number(pending1.id), "decline");
   assert.equal(declined.status, "declined");
   assert.equal(declined.hold_expires_at, null);
 
@@ -219,7 +219,7 @@ test("7, 8 & 9. Confirm, decline releases slot, and 30-min pending hold expirati
   );
 
   // Admin confirms pending3
-  const confirmed = updateAppointmentByAdmin(db, pending3.id, "confirm", {
+  const confirmed = updateAppointmentByAdmin(db, Number(pending3.id), "confirm", {
     internal_note: "VIP guest confirmed",
   });
   assert.equal(confirmed.status, "confirmed");

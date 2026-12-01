@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-guard";
-import { getDb } from "@/lib/db";
 import { sanitizeText } from "@/lib/rate-limit";
+import { adminAddBlockedSlot } from "@/lib/salon-service";
 import { isValidDateString, timeToMinutes } from "@/lib/timezone";
-import type { BlockedSlotRecord } from "@/lib/types";
 
 export async function POST(request: Request) {
   const { errorResponse } = await requireAdmin();
@@ -32,22 +31,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const res = db
-      .prepare(
-        "INSERT INTO blocked_slots (slot_date, start_time, end_time, reason) VALUES (?, ?, ?, ?)"
-      )
-      .run(slotDate, startTime, endTime, reason);
-
-    const record = db
-      .prepare("SELECT * FROM blocked_slots WHERE id = ?")
-      .get(Number(res.lastInsertRowid)) as unknown as BlockedSlotRecord;
+    const record = await adminAddBlockedSlot({
+      slot_date: slotDate,
+      start_time: startTime,
+      end_time: endTime,
+      reason,
+    });
 
     return NextResponse.json({ blockedSlot: record }, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/blocked-slots error:", error);
     return NextResponse.json(
-      { error: "Unable to block time slot." },
+      {
+        error:
+          error instanceof Error ? error.message : "Unable to block time slot.",
+      },
       { status: 400 }
     );
   }
